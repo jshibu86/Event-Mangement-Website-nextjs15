@@ -7,23 +7,26 @@ async function flushInner() {
     .sortBy("createdAt");
 
   for (const item of items) {
+    if (!item.url) {
+      await db.outbox.delete(item.id!);
+      continue;
+    }
     try {
-      const res = await fetch("/api/contact", {
+      const res = await fetch(item.url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": item.clientId,
+          Accept: "application/json",
         },
-        body: JSON.stringify({ ...item.payload, clientId: item.clientId }),
+        body: JSON.stringify({ ...item.payload, client_id: item.clientId }),
       });
 
       if (res.ok) {
         await db.outbox.delete(item.id!);
-      } else if (res.status >= 400 && res.status < 500) {
-        // validation error etc. - retrying won't help
-        await db.outbox.update(item.id!, { status: "failed" });
+      } else if (res.status === 429 || res.status >= 500) {
+        break; // try again later
       } else {
-        break; // 5xx: stop, retry later
+        await db.outbox.update(item.id!, { status: "failed" }); // 4xx: retrying won't help
       }
     } catch {
       break; // still offline
@@ -32,7 +35,6 @@ async function flushInner() {
 }
 
 export async function flushOutbox() {
-  // Web Locks prevents the page and the SW from flushing at the same time
   if ("locks" in navigator) {
     await navigator.locks.request("outbox-flush", flushInner);
   } else {

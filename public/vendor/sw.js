@@ -31,23 +31,37 @@ async function flushOutbox() {
     .equals("pending")
     .sortBy("createdAt");
   for (const item of items) {
-    const res = await fetch("/api/contact", {
+    if (!item.url) {
+      await db.outbox.delete(item.id);
+      continue;
+    }
+    const res = await fetch(item.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Idempotency-Key": item.clientId,
+        Accept: "application/json",
       },
-      body: JSON.stringify({ ...item.payload, clientId: item.clientId }),
+      body: JSON.stringify({ ...item.payload, client_id: item.clientId }),
     });
     if (res.ok) {
       await db.outbox.delete(item.id);
-    } else if (res.status >= 400 && res.status < 500) {
-      await db.outbox.update(item.id, { status: "failed" });
+    } else if (res.status === 429 || res.status >= 500) {
+      throw new Error("retry later"); // browser retries the sync with backoff
     } else {
-      throw new Error("server error"); // makes the browser retry the sync later
+      await db.outbox.update(item.id, { status: "failed" });
     }
   }
 }
+
+self.addEventListener("sync", (event) => {
+  if (event.tag === "sync-outbox") {
+    const run = () =>
+      "locks" in navigator
+        ? navigator.locks.request("outbox-flush", flushOutbox)
+        : flushOutbox();
+    event.waitUntil(run());
+  }
+});
 
 self.addEventListener("sync", (event) => {
   if (event.tag === "sync-outbox") {

@@ -4,6 +4,7 @@ import "@fontsource-variable/fraunces";
 import "./globals.css";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import OfflineSync from "@/components/OfflineSync"; // <-- added
 import { getSettings } from "@/lib/api";
 import { SITE_URL } from "@/lib/config";
 
@@ -45,6 +46,7 @@ export default async function RootLayout({
         >
           Skip to content
         </a>
+        <OfflineSync /> {/* <-- added */}
         <Header name={settings.brand.name} logo={settings.brand.logo} />
         <main id="main" className="flex-1">
           {children}

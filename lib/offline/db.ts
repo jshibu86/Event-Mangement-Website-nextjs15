@@ -3,7 +3,8 @@ import Dexie, { type Table } from "dexie";
 export interface OutboxItem {
   id?: number;
   clientId: string;
-  payload: { name: string; email: string; phone?: string; message: string };
+  url: string;
+  payload: Record<string, string>;
   status: "pending" | "failed";
   attempts: number;
   createdAt: number;
