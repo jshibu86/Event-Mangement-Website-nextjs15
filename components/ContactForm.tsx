@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { db } from "@/lib/offline/db";
 
-export default function ContactForm() {
+export function ContactForm() {
   const [status, setStatus] = useState<"idle" | "sent" | "queued" | "error">(
     "idle",
   );
