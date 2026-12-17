@@ -23,11 +23,17 @@ async function queueOffline(clientId: string, payload: Record<string, string>) {
     attempts: 0,
     createdAt: Date.now(),
   });
-  try {
-    const reg = await navigator.serviceWorker?.ready;
-    if (reg && "sync" in reg) await (reg as any).sync.register("sync-outbox");
-  } catch {
-    // No Background Sync (Safari/Firefox): the online-event flush will handle it.
+
+  // Fire and forget: never block the UI on the service worker.
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker
+      .getRegistration()
+      .then((reg) => {
+        if (reg && "sync" in reg) {
+          (reg as any).sync.register("sync-outbox").catch(() => {});
+        }
+      })
+      .catch(() => {});
   }
 }
 
