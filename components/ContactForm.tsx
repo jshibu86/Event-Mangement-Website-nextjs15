@@ -74,7 +74,12 @@ export function ContactForm() {
     // Offline or unreachable: keep the message and send it later.
     if (res === null) {
       try {
-        await queueOffline(clientId, data);
+        await Promise.race([
+          queueOffline(clientId, data),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("timeout")), 5000),
+          ),
+        ]);
         form.reset();
         setState({ kind: "queued" });
       } catch {
