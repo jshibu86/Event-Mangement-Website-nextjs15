@@ -1,8 +1,10 @@
-import type { NextConfig } from 'next';
+import type { NextConfig } from "next";
 
 // Photos come from Laravel (storage/app/public/site/...), so Next.js must be told
 // which address it may load images from: the one in NEXT_PUBLIC_API_URL.
-const api = process.env.NEXT_PUBLIC_API_URL ? new URL(process.env.NEXT_PUBLIC_API_URL) : null;
+const api = process.env.NEXT_PUBLIC_API_URL
+  ? new URL(process.env.NEXT_PUBLIC_API_URL)
+  : null;
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -10,13 +12,29 @@ const nextConfig: NextConfig = {
     remotePatterns: api
       ? [
           {
-            protocol: api.protocol.replace(':', '') as 'http' | 'https',
+            protocol: api.protocol.replace(":", "") as "http" | "https",
             hostname: api.hostname,
             port: api.port,
-            pathname: '/**',
+            pathname: "/**",
           },
         ]
       : [],
+  },
+
+  // Service worker must never be cached, or users won't get updates to it.
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+    ];
   },
 };
 
