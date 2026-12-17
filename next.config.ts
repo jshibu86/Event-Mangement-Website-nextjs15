@@ -9,16 +9,26 @@ const api = process.env.NEXT_PUBLIC_API_URL
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
-    remotePatterns: api
-      ? [
-          {
-            protocol: api.protocol.replace(":", "") as "http" | "https",
-            hostname: api.hostname,
-            port: api.port,
-            pathname: "/**",
-          },
-        ]
-      : [],
+    remotePatterns: [
+      // Laravel address from NEXT_PUBLIC_API_URL
+      ...(api
+        ? [
+            {
+              protocol: api.protocol.replace(":", "") as "http" | "https",
+              hostname: api.hostname,
+              port: api.port,
+              pathname: "/**",
+            },
+          ]
+        : []),
+
+      // S3 bucket where Laravel stores the website images
+      {
+        protocol: "https" as const,
+        hostname: "event-mangement-bucket-s3.s3.eu-north-1.amazonaws.com",
+        pathname: "/**",
+      },
+    ],
   },
 
   // Service worker must never be cached, or users won't get updates to it.
