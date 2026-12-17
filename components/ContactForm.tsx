@@ -14,6 +14,16 @@ type State =
 
 const CONTACT_URL = `${API_URL}/api/v1/site/contact`;
 
+// crypto.randomUUID() does not exist on plain http, so fall back to getRandomValues.
+function newId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; // version 4
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0"));
+  return `${h.slice(0, 4).join("")}-${h.slice(4, 6).join("")}-${h.slice(6, 8).join("")}-${h.slice(8, 10).join("")}-${h.slice(10).join("")}`;
+}
+
 async function queueOffline(clientId: string, payload: Record<string, string>) {
   await db.outbox.add({
     clientId,
@@ -40,9 +50,22 @@ async function queueOffline(clientId: string, payload: Record<string, string>) {
 export function ContactForm() {
   const [state, setState] = useState<State>({ kind: "idle" });
 
+  // Wrapper: any unexpected error shows a message instead of leaving the button stuck.
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
+    try {
+      await doSubmit(e.currentTarget);
+    } catch (err) {
+      console.error(err);
+      setState({
+        kind: "error",
+        message: "Something went wrong. Please try again.",
+        fields: {},
+      });
+    }
+  }
+
+  async function doSubmit(form: HTMLFormElement) {
     setState({ kind: "sending" });
 
     // Plain JSON; the phone number is optional and left out when empty.
@@ -53,7 +76,7 @@ export function ContactForm() {
     if (!data.phone?.trim()) delete data.phone;
     if (!data.subject?.trim()) delete data.subject;
 
-    const clientId = crypto.randomUUID();
+    const clientId = newId();
 
     let res: Response | null = null;
     if (navigator.onLine) {
